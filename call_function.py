@@ -17,7 +17,7 @@ available_functions = [
 def call_function(tool_call: ChatCompletionMessageToolCallUnion, verbose: bool = False) -> dict:
     function_name = tool_call.function.name
     function_args: dict[str] = json.loads(tool_call.function.arguments or "{}")
-    function_args["working_directory"] = "./calculator"
+    function_args["working_directory"] = "."
 
     if verbose:
         print(f" - Calling function: {function_name}({function_args})")

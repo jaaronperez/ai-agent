@@ -29,7 +29,7 @@ def main() -> None:
         {"role": "user", "content": args.user_prompt}
     ]
 
-    for _ in range(20):
+    for _ in range(100):
         response = client.chat.completions.create(
             model="openrouter/free",
             messages=messages,
