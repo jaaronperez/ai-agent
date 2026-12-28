@@ -1,10 +1,11 @@
 import os
 import argparse
 import json
+import sys
 from dotenv import load_dotenv
 from openai import OpenAI
 from prompts import system_prompt
-from call_function import available_functions
+from call_function import available_functions, call_function
 
 def main() -> None:
     load_dotenv()
@@ -28,30 +29,44 @@ def main() -> None:
         {"role": "user", "content": args.user_prompt}
     ]
 
-    response = client.chat.completions.create(
-        model="openrouter/free",
-        messages=messages,
-        temperature=0,
-        tools=available_functions,
-    )
+    for _ in range(20):
+        response = client.chat.completions.create(
+            model="openrouter/free",
+            messages=messages,
+            temperature=0,
+            tools=available_functions,
+        )
 
-    if not response.usage:
-        raise RuntimeError("API failed.")
+        if not response.usage:
+            raise RuntimeError("API failed.")
 
-    message = response.choices[0].message
+        message = response.choices[0].message
+        messages.append(message)
 
-    if message.tool_calls:
-        for tool_call in message.tool_calls:
-            function_args = json.loads(tool_call.function.arguments or "{}")
-            print(f"Calling function: {tool_call.function.name}({function_args})")
+        if message.tool_calls:
+            for tool_call in message.tool_calls:
+                function_args = json.loads(tool_call.function.arguments or "{}")
+                print(f"Calling function: {tool_call.function.name}({function_args})")
+                result_message = call_function(tool_call=tool_call, verbose=args.verbose)
 
+                if not result_message["content"]:
+                    raise ValueError("not content in function call")
 
-    if args.verbose:
-        print(f"User prompt: {args.user_prompt}")
-        print(f"Prompt tokens: {response.usage.prompt_tokens}")
-        print(f"Response tokens: {response.usage.completion_tokens}")
+                if args.verbose:
+                    print(f"-> {result_message['content']}")
 
-    print(f"Response: {message.content}")  
+                messages.append(result_message)
+
+        if args.verbose:
+            print(f"User prompt: {args.user_prompt}")
+            print(f"Prompt tokens: {response.usage.prompt_tokens}")
+            print(f"Response tokens: {response.usage.completion_tokens}")
+
+        if not message.tool_calls:
+            print(f"Final Response:\n{message.content}")  
+            return
+        
+    sys.exit("IDK what happened")
 
 
 if __name__ == "__main__":
